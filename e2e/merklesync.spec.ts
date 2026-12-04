@@ -24,14 +24,14 @@ test('split-screen live demo converges stock (+3), merged note, and >90% savings
 
   // Technician goes offline
   await tech.getByRole('button', { name: 'Çevrimdışı Ol' }).click();
-  await expect(tech.getByText('Çevrimdışı')).toBeVisible();
+  await expect(tech.getByText('Çevrimdışı', { exact: true })).toBeVisible();
 
   // Offline quick field input + diagnostic note edit
   await tech
     .getByPlaceholder('Ne yaptınız? Örn: "2 adet conta kullandım"')
     .fill('3 nolu vanayı değiştirdim, 2 adet conta kullandım');
   await tech.getByRole('button', { name: 'Ayrıştır' }).click();
-  await tech.getByRole('button', { name: 'Uygula ⏎' }).click();
+  await tech.getByRole('button', { name: 'Uygula ⏎' }).first().click();
   await expect(tech.getByTestId('inv-qty-conta')).toHaveText('8');
 
   await tech.getByRole('button', { name: 'Düzenle' }).click();

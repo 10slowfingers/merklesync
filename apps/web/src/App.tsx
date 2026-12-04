@@ -86,9 +86,6 @@ export function App() {
     const handleOnline = () => target.client.setOnline(true);
     const handleOffline = () => target.client.setOnline(false);
 
-    if (!navigator.onLine) {
-      target.client.setOnline(false);
-    }
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
     return () => {
