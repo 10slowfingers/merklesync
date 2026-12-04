@@ -1,0 +1,13 @@
+node_modules
+**/node_modules
+**/dist
+.git
+docs
+e2e
+bruno
+apps/server/data
+playwright-report
+test-results
+coverage
+.env
+.env.*
