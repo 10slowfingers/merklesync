@@ -9,6 +9,14 @@ MerkleSync hackathon deposuna hoş geldiniz. Takım olarak hızlı ama düzenli 
 - Değişiklikleri küçük ve odaklı tut; Pull Request açıp kısa bir inceleme sonrası `main`'e birleştir.
 - Dışarıdan veya fork üzerinden gelen PR'lar da aynı kurallarla kabul edilir.
 
+## Çakışma (Git Conflict) Kuralları
+
+- **En baştan azalt:** Yeni dal açmadan önce `git pull origin main` yap; paralel çalışırken paket ve dosya sorumluluklarını ayır (`core` / `server` / `web`).
+- **Kendi dalında merge ile çöz:** Çakışmayı PR sahibi kendi dalında `git fetch origin && git merge origin/main` ile çözer (paylaşılan dallarda `rebase` ve force-push karmaşasına girilmez).
+- **Başkasının kodunu ezme:** Çakışma takım arkadaşının yazdığı mantığa dokunuyorsa tek taraflı `ours`/`theirs` seçmek yerine sorarak ve her iki amacı koruyarak birleştir.
+- **`pnpm-lock.yaml` çakışması:** Kilit dosyasını elle düzenleme; `main`'den al (`git checkout origin/main -- pnpm-lock.yaml`) ve `pnpm install` çalıştırarak temiz biçimde yeniden üret.
+- **Çözüm sonrası zorunlu doğrulama:** Çakışma çözüldükten sonra `pnpm typecheck` ve `pnpm test` çalıştırılıp yeşil olmadan commit/push yapma.
+
 ## Commit Standardı (Conventional Commits)
 
 - **Biçim:** `<type>(<scope>): <emir kipinde kısa özet>`

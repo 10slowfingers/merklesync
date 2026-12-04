@@ -160,3 +160,4 @@ Follow **Conventional Commits** (also documented in `CONTRIBUTING.md` for human 
   - Keep commits small and atomic (one logical change per commit).
   - Never commit secrets (`.env`), runtime data (`apps/server/data/`), or failing tests.
   - Branch naming for teammates/PRs: `<type>/<short-slug>` (e.g., `feat/core-hlc`, `fix/sync-retry`). Target `main`; never force-push `main`.
+  - **Conflict resolution:** Resolve conflicts on the feature branch via `git fetch origin && git merge origin/main` (avoid `rebase` + force-push on shared branches). Never blindly pick `ours`/`theirs` over a teammate's logic; never hand-edit `pnpm-lock.yaml` (take `origin/main`'s copy and run `pnpm install`); always re-run `pnpm typecheck` and `pnpm test` after resolving.
