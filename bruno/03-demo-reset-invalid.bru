@@ -1,0 +1,23 @@
+meta {
+  name: Demo Reset Invalid Scenario
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/demo/reset
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "scenario": "invalid"
+  }
+}
+
+tests {
+  test("rejects unknown scenario with 400", function () {
+    expect(res.getStatus()).to.equal(400);
+  });
+}

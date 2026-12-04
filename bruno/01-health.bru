@@ -1,0 +1,21 @@
+meta {
+  name: Health Check
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/health
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("returns 200 ok with seeded records", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.ok).to.equal(true);
+    expect(body.records).to.be.a("number");
+    expect(body.records).to.be.at.least(1000);
+  });
+}

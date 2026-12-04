@@ -1,0 +1,34 @@
+meta {
+  name: AI Parse Voice Note
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/ai/parse-voice-note
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "text": "Kazan dairesindeki 3 nolu vanayı değiştirdim, 2 adet conta kullandım",
+    "workOrderId": "wo:1042"
+  }
+}
+
+tests {
+  test("parses stock decrement and status done", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.actions).to.be.an("array");
+    const hasConta = body.actions.some(
+      (a) => a.type === "inventory.adjust" && a.sku === "conta" && a.delta === -2
+    );
+    const hasDone = body.actions.some(
+      (a) => a.type === "workOrder.setStatus" && a.id === "wo:1042" && a.status === "done"
+    );
+    expect(hasConta).to.equal(true);
+    expect(hasDone).to.equal(true);
+  });
+}

@@ -1,0 +1,27 @@
+meta {
+  name: Demo Reset
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/demo/reset
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "scenario": "saha"
+  }
+}
+
+tests {
+  test("resets server to saha scenario with 1000 records", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.ok).to.equal(true);
+    expect(body.scenario).to.equal("saha");
+    expect(body.recordCount).to.equal(1000);
+  });
+}

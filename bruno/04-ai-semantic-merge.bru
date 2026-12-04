@@ -1,0 +1,42 @@
+meta {
+  name: AI Semantic Merge
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/ai/semantic-merge
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "workOrder": {
+      "title": "Kazan dairesi vana arızası",
+      "location": "Kazan Dairesi B2"
+    },
+    "versions": [
+      {
+        "text": "Ana vanada sızıntı var, basınç düşüyor.",
+        "author": "Saha Teknisyeni",
+        "wallTime": 1765000100000
+      },
+      {
+        "text": "Conta tedarikçisi değişti, yarın sabah kontrol edilmeli.",
+        "author": "Merkez Depo",
+        "wallTime": 1765000200000
+      }
+    ]
+  }
+}
+
+tests {
+  test("merges both notes without data loss", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body.merged).to.include("Ana vanada sızıntı var");
+    expect(body.merged).to.include("Conta tedarikçisi değişti");
+    expect(["ai", "rule"]).to.include(body.mergedBy);
+  });
+}
