@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite --port 5173",
     "build": "vite build",
+    "preview": "vite preview --port 8080",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

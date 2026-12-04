@@ -3,6 +3,7 @@ services:
     build:
       context: .
       dockerfile: apps/server/Dockerfile
+      network: host
     ports:
       - "3001:3001"
     environment:
@@ -24,6 +25,7 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
+      network: host
     ports:
       - "8080:80"
     depends_on:

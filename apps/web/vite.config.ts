@@ -32,4 +32,14 @@ export default defineConfig({
       },
     },
   },
+  preview: {
+    port: 8080,
+    proxy: {
+      '/api': 'http://localhost:3001',
+      '/ws': {
+        target: 'ws://localhost:3001',
+        ws: true,
+      },
+    },
+  },
 });
