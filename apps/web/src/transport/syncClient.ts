@@ -206,6 +206,36 @@ export class SyncClient {
     return utf8ByteLength(serialized);
   }
 
+  private async requestWithRetry<T extends ServerMessage['t']>(
+    buildMsg: (rid: string) => ClientMessage,
+    expectedType: T,
+    timeoutMs: number,
+  ): Promise<{ msg: Extract<ServerMessage, { t: T }>; sentBytes: number; recvBytes: number }> {
+    const maxAttempts = 6;
+    let lastErr: Error = new Error(`Timeout waiting for ${expectedType}`);
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      if (!this.online || this.disposed || this.ws?.readyState !== WebSocket.OPEN) {
+        throw lastErr;
+      }
+      try {
+        return await this.request(buildMsg, expectedType, timeoutMs);
+      } catch (err) {
+        lastErr = err instanceof Error ? err : lastErr;
+        if (!this.online || this.disposed) throw lastErr;
+        this.store.addLog({
+          dir: '⟳',
+          msg: 'yeniden deneme',
+          detail: `${expectedType} (${attempt + 1}/${maxAttempts})`,
+          tone: 'warn',
+        });
+        if (attempt + 1 < maxAttempts) {
+          await new Promise((r) => setTimeout(r, 150 * (attempt + 1)));
+        }
+      }
+    }
+    throw lastErr;
+  }
+
   private request<T extends ServerMessage['t']>(
     buildMsg: (rid: string) => ClientMessage,
     expectedType: T,
@@ -262,27 +292,11 @@ export class SyncClient {
   }
 
   private async runAntiEntropyWithRetry(): Promise<void> {
-    const maxAttempts = 5;
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      if (!this.online || this.disposed || this.ws?.readyState !== WebSocket.OPEN) return;
-      try {
-        await this.runAntiEntropyOnce();
-        return;
-      } catch {
-        if (!this.online || this.disposed) return;
-        this.store.addLog({
-          dir: '⟳',
-          msg: 'yeniden deneme',
-          detail: `${attempt + 1}/${maxAttempts}`,
-          tone: 'warn',
-        });
-        if (attempt + 1 < maxAttempts) {
-          await new Promise((r) => setTimeout(r, 200 * 2 ** attempt));
-        }
-      }
-    }
-    this.store.setActiveNodes([]);
-    if (this.online) {
+    try {
+      await this.runAntiEntropyOnce();
+    } catch {
+      if (!this.online || this.disposed) return;
+      this.store.setActiveNodes([]);
       this.store.setConnection(true, 'unreachable', null);
     }
   }
@@ -300,7 +314,7 @@ export class SyncClient {
     this.store.setConnection(true, 'syncing', '1/5');
     const localRoot = replica.tree.root();
     rounds++;
-    const rootCall = await this.request(
+    const rootCall = await this.requestWithRetry(
       (rid) => ({ t: 'sync.root', rid, root: localRoot }),
       'sync.root.res',
       timeoutMs,
@@ -330,7 +344,7 @@ export class SyncClient {
     // Round 2: level-1
     this.store.setConnection(true, 'syncing', '2/5');
     rounds++;
-    const l1Call = await this.request(
+    const l1Call = await this.requestWithRetry(
       (rid) => ({ t: 'sync.nodes', rid, paths: [''] }),
       'sync.nodes.res',
       timeoutMs,
@@ -356,7 +370,7 @@ export class SyncClient {
     if (diffL1.length > 0) {
       this.store.setConnection(true, 'syncing', '3/5');
       rounds++;
-      const l2Call = await this.request(
+      const l2Call = await this.requestWithRetry(
         (rid) => ({ t: 'sync.nodes', rid, paths: diffL1 }),
         'sync.nodes.res',
         timeoutMs,
@@ -384,7 +398,7 @@ export class SyncClient {
     if (diffBuckets.length > 0) {
       this.store.setConnection(true, 'syncing', '4/5');
       rounds++;
-      const leavesCall = await this.request(
+      const leavesCall = await this.requestWithRetry(
         (rid) => ({ t: 'sync.leaves', rid, buckets: diffBuckets }),
         'sync.leaves.res',
         timeoutMs,
@@ -419,7 +433,7 @@ export class SyncClient {
       .map((id) => replica.get(id))
       .filter((r): r is SyncRecord => Boolean(r));
 
-    const recCall = await this.request(
+    const recCall = await this.requestWithRetry(
       (rid) => ({ t: 'sync.records', rid, records: recordsToSend, want: wantIds }),
       'sync.records.res',
       timeoutMs,

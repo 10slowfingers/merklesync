@@ -104,25 +104,50 @@ async function connectClient(
 }
 
 let reqSeq = 0;
+async function rpcWithRetry<T extends Extract<ServerMessage, { rid: string }>['t']>(
+  client: TestClient,
+  build: (rid: string) => ClientMessage,
+  resType: T,
+  timeoutMs: number,
+  maxRetries = 10,
+): Promise<Extract<ServerMessage, { t: T }>> {
+  let lastErr: unknown;
+  for (let i = 0; i < maxRetries; i++) {
+    const rid = `r-${++reqSeq}`;
+    client.send(build(rid));
+    try {
+      return await client.waitFor(resType, (m) => 'rid' in m && m.rid === rid, timeoutMs);
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr;
+}
+
 async function runAntiEntropy(
   client: TestClient,
   timeoutMs = 2500,
 ): Promise<{ transferredRecords: number; rounds: number }> {
   let rounds = 0;
-  const rid = () => `r-${++reqSeq}`;
 
-  const rootId = rid();
   rounds++;
-  client.send({ t: 'sync.root', rid: rootId, root: client.replica.tree.root() });
-  const rootRes = await client.waitFor('sync.root.res', (m) => m.rid === rootId, timeoutMs);
+  const rootRes = await rpcWithRetry(
+    client,
+    (rid) => ({ t: 'sync.root', rid, root: client.replica.tree.root() }),
+    'sync.root.res',
+    timeoutMs,
+  );
   if (rootRes.match) {
     return { transferredRecords: 0, rounds };
   }
 
-  const l1Id = rid();
   rounds++;
-  client.send({ t: 'sync.nodes', rid: l1Id, paths: [''] });
-  const l1Res = await client.waitFor('sync.nodes.res', (m) => m.rid === l1Id, timeoutMs);
+  const l1Res = await rpcWithRetry(
+    client,
+    (rid) => ({ t: 'sync.nodes', rid, paths: [''] }),
+    'sync.nodes.res',
+    timeoutMs,
+  );
   const localL1 = client.replica.tree.children('');
   const remoteL1 = l1Res.nodes[''] ?? [];
   const diffL1Paths: string[] = [];
@@ -132,10 +157,13 @@ async function runAntiEntropy(
 
   const diffBuckets: string[] = [];
   if (diffL1Paths.length > 0) {
-    const l2Id = rid();
     rounds++;
-    client.send({ t: 'sync.nodes', rid: l2Id, paths: diffL1Paths });
-    const l2Res = await client.waitFor('sync.nodes.res', (m) => m.rid === l2Id, timeoutMs);
+    const l2Res = await rpcWithRetry(
+      client,
+      (rid) => ({ t: 'sync.nodes', rid, paths: diffL1Paths }),
+      'sync.nodes.res',
+      timeoutMs,
+    );
     for (const p of diffL1Paths) {
       const localB = client.replica.tree.children(p);
       const remoteB = l2Res.nodes[p] ?? [];
@@ -148,10 +176,13 @@ async function runAntiEntropy(
   const pushIds: string[] = [];
   const wantIds: string[] = [];
   if (diffBuckets.length > 0) {
-    const leafId = rid();
     rounds++;
-    client.send({ t: 'sync.leaves', rid: leafId, buckets: diffBuckets });
-    const leafRes = await client.waitFor('sync.leaves.res', (m) => m.rid === leafId, timeoutMs);
+    const leafRes = await rpcWithRetry(
+      client,
+      (rid) => ({ t: 'sync.leaves', rid, buckets: diffBuckets }),
+      'sync.leaves.res',
+      timeoutMs,
+    );
     for (const b of diffBuckets) {
       const localLeaves = new Map(client.replica.tree.leaves(b).map((l) => [l.id, l.hash]));
       const remoteLeaves = new Map((leafRes.leaves[b] ?? []).map((l) => [l.id, l.hash]));
@@ -168,10 +199,13 @@ async function runAntiEntropy(
   const recordsToSend = pushIds
     .map((id) => client.replica.get(id))
     .filter((r): r is NonNullable<typeof r> => Boolean(r));
-  const recId = rid();
   rounds++;
-  client.send({ t: 'sync.records', rid: recId, records: recordsToSend, want: wantIds });
-  const recRes = await client.waitFor('sync.records.res', (m) => m.rid === recId, timeoutMs);
+  const recRes = await rpcWithRetry(
+    client,
+    (rid) => ({ t: 'sync.records', rid, records: recordsToSend, want: wantIds }),
+    'sync.records.res',
+    timeoutMs,
+  );
   client.replica.mergeRemote(recRes.records);
 
   return {
