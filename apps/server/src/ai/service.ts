@@ -67,7 +67,7 @@ async function callLLMJson(config: AIConfig, prompt: string): Promise<Record<str
   const signal = AbortSignal.timeout(5_000);
 
   if (provider === 'gemini') {
-    const model = config.model ?? 'gemini-2.0-flash';
+    const model = config.model ?? 'gemini-4-hydrogen';
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const resp = await fetch(url, {
       method: 'POST',
@@ -75,7 +75,10 @@ async function callLLMJson(config: AIConfig, prompt: string): Promise<Record<str
       signal,
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json' },
+        generationConfig: {
+          responseMimeType: 'application/json',
+          thinkingConfig: { thinkingLevel: 'low' },
+        },
       }),
     });
     if (!resp.ok) throw new Error(`Gemini error ${resp.status}`);

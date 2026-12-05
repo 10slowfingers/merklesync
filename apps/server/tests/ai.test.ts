@@ -83,6 +83,55 @@ describe('AIService', () => {
     expect(aiRes.source).toBe('ai');
     expect(aiRes.actions).toEqual([{ type: 'inventory.adjust', sku: 'conta', delta: -2 }]);
   });
+
+  it('sends thinkingLevel low and json responseMimeType for Gemini provider', async () => {
+    const captured: { body?: Record<string, unknown> } = {};
+    const fetchMock = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      captured.body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      merged: 'Ana vanada sızıntı var ve tedarikçi değişti.',
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      const ai = new AIService({
+        provider: 'gemini',
+        apiKey: 'k',
+        model: 'gemini-4-hydrogen',
+      });
+      const res = await ai.semanticMerge({
+        workOrder: { title: 'Vana', location: 'B2' },
+        versions: [
+          { text: 'Ana vanada sızıntı var.', author: 'Teknisyen', wallTime: 1_765_000_100_000 },
+          { text: 'Tedarikçi değişti.', author: 'Depo', wallTime: 1_765_000_200_000 },
+        ],
+      });
+
+      expect(res.mergedBy).toBe('ai');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const genCfg = captured.body?.generationConfig as Record<string, unknown> | undefined;
+      expect(genCfg?.responseMimeType).toBe('application/json');
+      expect(genCfg?.thinkingConfig).toEqual({ thinkingLevel: 'low' });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe('AIMergeQueue single-writer deduplication', () => {
