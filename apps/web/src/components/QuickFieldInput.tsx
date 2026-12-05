@@ -26,6 +26,16 @@ function getSpeechCtor(): (new () => SpeechRecLike) | null {
   return typeof ctor === 'function' ? (ctor as new () => SpeechRecLike) : null;
 }
 
+function actionChipClass(action: Mutation): string {
+  if (action.type === 'inventory.adjust') {
+    return 'border-primary/35 bg-primary/10 text-text';
+  }
+  if (action.type === 'workOrder.setStatus') {
+    return 'border-synced/35 bg-synced/10 text-text';
+  }
+  return 'border-border bg-surface text-text';
+}
+
 function formatActionChip(action: Mutation, catalog: CatalogEntry[]): string {
   if (action.type === 'inventory.adjust') {
     const item = catalog.find((c) => c.sku === action.sku);
@@ -155,6 +165,9 @@ export function QuickFieldInput({ workOrderId, catalog, online, onApply }: Quick
       <div className="flex gap-2">
         <input
           type="text"
+          name="fieldNote"
+          autoComplete="off"
+          aria-label="Hızlı saha girişi"
           value={text}
           onChange={(e) => {
             setText(e.target.value);
@@ -162,34 +175,34 @@ export function QuickFieldInput({ workOrderId, catalog, online, onApply }: Quick
           }}
           onKeyDown={handleKeyDown}
           placeholder='Ne yaptınız? Örn: "2 adet conta kullandım"'
-          className="min-w-0 flex-1 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-text placeholder:text-text-muted focus:border-primary focus:outline-none"
+          className="focus-ring min-w-0 flex-1 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-text placeholder:text-text-muted transition-colors focus:border-primary"
         />
         {speechCtor && (
           <button
             type="button"
             aria-label="Sesli giriş"
             onClick={toggleSpeech}
-            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border ${
+            className={`btn-press focus-ring flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border ${
               listening
                 ? 'animate-pulse border-diverged bg-diverged/20 text-diverged'
                 : 'border-border bg-surface-2 text-text-muted hover:text-text'
             }`}
           >
-            <Mic className="h-4 w-4" />
+            <Mic className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
         <button
           type="button"
           onClick={() => void (preview ? handleApply() : handleParse())}
           disabled={!text.trim() || applying}
-          className="shrink-0 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-bg disabled:opacity-40"
+          className="btn-press focus-ring shrink-0 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-bg hover:brightness-110 disabled:opacity-40"
         >
           {preview ? 'Uygula ⏎' : 'Ayrıştır'}
         </button>
       </div>
 
       {preview && (
-        <div className="rounded-xl border border-border bg-surface-2/70 p-3">
+        <div className="surface-enter rounded-xl border border-border bg-surface-2/70 p-3">
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="text-text-muted">
               {preview.noStructured
@@ -199,13 +212,13 @@ export function QuickFieldInput({ workOrderId, catalog, online, onApply }: Quick
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
                 preview.source === 'ai'
-                  ? 'bg-ai/15 text-ai'
-                  : 'bg-surface text-text-muted'
+                  ? 'border border-ai/30 bg-ai/15 text-ai'
+                  : 'border border-border bg-surface text-text-muted'
               }`}
             >
               {preview.source === 'ai' ? (
                 <>
-                  <Sparkles className="h-3 w-3" /> ✦ AI ile ayrıştırıldı
+                  <Sparkles className="h-3 w-3" aria-hidden="true" /> AI ile ayrıştırıldı
                 </>
               ) : (
                 'Cihazda ayrıştırıldı'
@@ -217,7 +230,7 @@ export function QuickFieldInput({ workOrderId, catalog, online, onApply }: Quick
             {preview.actions.map((action, idx) => (
               <span
                 key={`${action.type}-${idx}`}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs text-text"
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${actionChipClass(action)}`}
               >
                 <span>{formatActionChip(action, catalog)}</span>
                 <button
@@ -230,9 +243,9 @@ export function QuickFieldInput({ workOrderId, catalog, online, onApply }: Quick
                         : null,
                     )
                   }
-                  className="text-text-muted hover:text-text"
+                  className="focus-ring rounded-full p-0.5 text-text-muted transition-colors hover:text-text"
                 >
-                  <X className="h-3 w-3" />
+                  <X className="h-3 w-3" aria-hidden="true" />
                 </button>
               </span>
             ))}
@@ -242,7 +255,7 @@ export function QuickFieldInput({ workOrderId, catalog, online, onApply }: Quick
             <button
               type="button"
               onClick={() => setPreview(null)}
-              className="rounded-lg border border-border px-2.5 py-1 text-xs text-text-muted hover:text-text"
+              className="btn-press focus-ring rounded-lg border border-border px-2.5 py-1 text-xs text-text-muted hover:text-text"
             >
               Vazgeç
             </button>
@@ -250,7 +263,7 @@ export function QuickFieldInput({ workOrderId, catalog, online, onApply }: Quick
               type="button"
               onClick={() => void handleApply()}
               disabled={preview.actions.length === 0 || applying}
-              className="rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-bg disabled:opacity-40"
+              className="btn-press focus-ring rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-bg hover:brightness-110 disabled:opacity-40"
             >
               Uygula ⏎
             </button>

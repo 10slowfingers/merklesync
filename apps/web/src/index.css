@@ -10,6 +10,7 @@
 
 @theme {
   --color-bg: #0B1120;
+  --color-chrome: #0D1424;
   --color-surface: #111827;
   --color-surface-2: #1F2937;
   --color-border: #334155;
@@ -24,10 +25,38 @@
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
+:root {
+  color-scheme: dark;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (pointer: fine) {
+  html {
+    overscroll-behavior: none;
+  }
+}
+
 body {
   font-family: var(--font-sans);
   background-color: var(--color-bg);
   color: var(--color-text);
+  caret-color: var(--color-primary);
+}
+
+::selection {
+  background-color: rgba(56, 189, 248, 0.28);
+  color: #F8FAFC;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.26) transparent;
 }
 
 .font-mono-num {
@@ -38,11 +67,74 @@ body {
 .offline-stripes {
   background-image: repeating-linear-gradient(
     -45deg,
-    rgba(245, 158, 11, 0.09),
-    rgba(245, 158, 11, 0.09) 8px,
+    rgba(245, 158, 11, 0.065),
+    rgba(245, 158, 11, 0.065) 8px,
     transparent 8px,
     transparent 16px
   );
+}
+
+.focus-ring {
+  outline: none;
+}
+
+.focus-ring:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.85);
+  outline-offset: 2px;
+}
+
+.btn-press {
+  touch-action: manipulation;
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    opacity 150ms var(--ease-out);
+}
+
+.btn-press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.popover-enter {
+  transform-origin: top left;
+  transition:
+    opacity 160ms var(--ease-out),
+    transform 160ms var(--ease-out);
+}
+
+@starting-style {
+  .popover-enter {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+
+.modal-enter {
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out);
+}
+
+@starting-style {
+  .modal-enter {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+}
+
+.surface-enter {
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out);
+}
+
+@starting-style {
+  .surface-enter {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }
 
 @keyframes merkle-pulse {
@@ -55,9 +147,22 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
+  .btn-press:active:not(:disabled) {
+    transform: none;
+  }
+  .animate-merkle-pulse {
+    animation: none;
+  }
+  .popover-enter,
+  .modal-enter,
+  .surface-enter {
+    transition-property: opacity;
+  }
+  @starting-style {
+    .popover-enter,
+    .modal-enter,
+    .surface-enter {
+      transform: none;
+    }
   }
 }

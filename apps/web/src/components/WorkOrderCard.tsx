@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
+  ChevronRight,
   Circle,
   CircleDot,
   GitMerge,
@@ -31,9 +32,13 @@ const STATUS_META: Record<WorkOrderStatus, { label: string; style: string }> = {
   cancelled: { label: 'İptal', style: 'border-slate-700 bg-slate-800/60 text-slate-400 line-through' },
 };
 
+const TIME_FORMATTER = new Intl.DateTimeFormat('tr-TR', {
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
 function formatClockTime(wallTime: number): string {
-  const d = new Date(wallTime);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return TIME_FORMATTER.format(wallTime);
 }
 
 export function WorkOrderCard({
@@ -52,6 +57,33 @@ export function WorkOrderCard({
   const [showOriginals, setShowOriginals] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draftNote, setDraftNote] = useState('');
+  const selectorRef = useRef<HTMLDivElement>(null);
+  const statusMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!dropdownOpen && !statusMenuOpen) return;
+    function onPointerDown(e: MouseEvent) {
+      const target = e.target as Node;
+      if (dropdownOpen && selectorRef.current && !selectorRef.current.contains(target)) {
+        setDropdownOpen(false);
+      }
+      if (statusMenuOpen && statusMenuRef.current && !statusMenuRef.current.contains(target)) {
+        setStatusMenuOpen(false);
+      }
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setDropdownOpen(false);
+        setStatusMenuOpen(false);
+      }
+    }
+    window.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [dropdownOpen, statusMenuOpen]);
 
   const sortedOrders = [...workOrders].sort((a, b) => {
     if (a.id === 'wo:1042') return -1;
@@ -105,39 +137,66 @@ export function WorkOrderCard({
 
   const statusMeta = STATUS_META[selected.status.value];
 
+  const cardSurfaceClass = isConflicted
+    ? 'border-diverged/55 bg-diverged/[0.06]'
+    : isMerged && primaryNote?.mergedBy === 'ai'
+      ? 'border-ai/45 bg-ai/[0.06]'
+      : isPending
+        ? 'border-offline/45 bg-offline/[0.04]'
+        : 'border-border bg-surface-2/35';
+
+  const dividerClass = isConflicted
+    ? 'border-diverged/25'
+    : isMerged && primaryNote?.mergedBy === 'ai'
+      ? 'border-ai/20'
+      : 'border-border/70';
+
   return (
     <div className="space-y-2">
       {/* Work order selector */}
-      <div className="relative">
+      <div ref={selectorRef} className="relative">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-medium uppercase tracking-wide text-text-muted">
             İş Emri
           </span>
           <button
             type="button"
+            aria-label="İş emri seç"
+            aria-expanded={dropdownOpen}
             onClick={() => setDropdownOpen((o) => !o)}
-            className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-left text-xs font-medium text-text hover:border-primary/60"
+            className="btn-press focus-ring flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-left text-xs font-medium text-text hover:border-primary/60"
           >
             <span className="truncate">
-              #{selected.id.slice(3)} · {selected.title.value}
+              <span translate="no" className="font-mono-num">
+                #{selected.id.slice(3)}
+              </span>{' '}
+              · {selected.title.value}
             </span>
             <span className="flex shrink-0 items-center gap-1">
-              {isConflicted && <GitMerge className="h-3.5 w-3.5 text-diverged" />}
-              <ChevronDown className="h-3.5 w-3.5 text-text-muted" />
+              {isConflicted && <GitMerge className="h-3.5 w-3.5 text-diverged" aria-hidden="true" />}
+              <ChevronDown
+                className={`h-3.5 w-3.5 text-text-muted transition-transform duration-150 ${
+                  dropdownOpen ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
             </span>
           </button>
         </div>
 
         {dropdownOpen && (
-          <div className="absolute right-0 z-30 mt-1 w-full rounded-xl border border-border bg-surface p-2 shadow-xl">
+          <div className="popover-enter overscroll-contain absolute right-0 z-30 mt-1 w-full rounded-xl border border-border bg-surface p-2 shadow-xl">
             <input
               type="text"
+              name="workOrderSearch"
+              autoComplete="off"
+              aria-label="İş emri ara"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="İş emri ara…"
-              className="mb-2 w-full rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-text placeholder:text-text-muted focus:border-primary focus:outline-none"
+              className="focus-ring mb-2 w-full rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 text-xs text-text placeholder:text-text-muted focus:border-primary"
             />
-            <div className="max-h-48 space-y-1 overflow-y-auto">
+            <div className="overscroll-contain max-h-48 space-y-1 overflow-y-auto">
               {filteredOrders.slice(0, 40).map((wo) => {
                 const conf = getConflicts(wo).length > 0;
                 return (
@@ -149,16 +208,21 @@ export function WorkOrderCard({
                       setDropdownOpen(false);
                       setEditing(false);
                     }}
-                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs ${
+                    className={`focus-ring flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors ${
                       wo.id === selected.id
                         ? 'bg-primary/15 text-primary'
                         : 'text-text hover:bg-surface-2'
                     }`}
                   >
                     <span className="truncate">
-                      #{wo.id.slice(3)} · {wo.title.value}
+                      <span translate="no" className="font-mono-num">
+                        #{wo.id.slice(3)}
+                      </span>{' '}
+                      · {wo.title.value}
                     </span>
-                    {conf && <GitMerge className="h-3.5 w-3.5 shrink-0 text-diverged" />}
+                    {conf && (
+                      <GitMerge className="h-3.5 w-3.5 shrink-0 text-diverged" aria-hidden="true" />
+                    )}
                   </button>
                 );
               })}
@@ -168,16 +232,18 @@ export function WorkOrderCard({
       </div>
 
       {/* Main WorkOrder card */}
-      <div className="rounded-xl border border-border bg-surface-2/40 p-4">
+      <div className={`rounded-xl border p-4 transition-colors duration-200 ${cardSurfaceClass}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2 text-sm font-semibold text-text">
-              <span className="font-mono-num text-primary">#{selected.id.slice(3)}</span>
-              <span>{selected.location.value}</span>
+              <span translate="no" className="font-mono-num text-primary">
+                #{selected.id.slice(3)}
+              </span>
+              <span className="truncate">{selected.location.value}</span>
               {isPending && (
                 <CircleDot
                   aria-label="Bekleyen yerel değişiklik"
-                  className="h-3.5 w-3.5 text-offline"
+                  className="h-3.5 w-3.5 shrink-0 text-offline"
                 />
               )}
             </div>
@@ -186,22 +252,24 @@ export function WorkOrderCard({
             </div>
           </div>
 
-          <div className="relative">
+          <div ref={statusMenuRef} className="relative shrink-0">
             <button
               type="button"
+              aria-label="İş emri durumu"
+              aria-expanded={statusMenuOpen}
               onClick={() => setStatusMenuOpen((o) => !o)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${statusMeta.style}`}
+              className={`btn-press focus-ring inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${statusMeta.style}`}
             >
               {selected.status.value === 'done' ? (
-                <Check className="h-3 w-3" />
+                <Check className="h-3 w-3" aria-hidden="true" />
               ) : (
-                <Circle className="h-3 w-3" />
+                <Circle className="h-3 w-3" aria-hidden="true" />
               )}
               <span>{statusMeta.label}</span>
             </button>
 
             {statusMenuOpen && (
-              <div className="absolute right-0 z-20 mt-1 w-40 rounded-lg border border-border bg-surface p-1 shadow-xl">
+              <div className="popover-enter overscroll-contain absolute right-0 z-20 mt-1 w-40 origin-top-right rounded-lg border border-border bg-surface p-1 shadow-xl">
                 {(Object.keys(STATUS_META) as WorkOrderStatus[]).map((st) => (
                   <button
                     key={st}
@@ -210,7 +278,7 @@ export function WorkOrderCard({
                       setStatusMenuOpen(false);
                       void onSetStatus(selected.id, st);
                     }}
-                    className="block w-full rounded px-2.5 py-1.5 text-left text-xs text-text hover:bg-surface-2"
+                    className="focus-ring block w-full rounded px-2.5 py-1.5 text-left text-xs text-text transition-colors hover:bg-surface-2"
                   >
                     {STATUS_META[st].label}
                   </button>
@@ -221,18 +289,8 @@ export function WorkOrderCard({
         </div>
 
         {/* 4-state Diagnostic Note */}
-        <div
-          className={`mt-3 rounded-lg border p-3 ${
-            isConflicted
-              ? 'border-diverged bg-diverged/5'
-              : isMerged && primaryNote?.mergedBy === 'ai'
-                ? 'border-border border-l-4 border-l-ai bg-surface/60'
-                : isMerged
-                  ? 'border-border border-l-4 border-l-text-muted bg-surface/60'
-                  : 'border-border bg-surface/60'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
+        <div className={`mt-3 border-t pt-3 ${dividerClass}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span
               className={`inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide ${
                 isConflicted ? 'text-diverged' : 'text-text-muted'
@@ -240,7 +298,7 @@ export function WorkOrderCard({
             >
               {isConflicted ? (
                 <>
-                  <GitMerge className="h-3.5 w-3.5" /> Çakışma — {versions.length} sürüm
+                  <GitMerge className="h-3.5 w-3.5" aria-hidden="true" /> Çakışma — {versions.length} sürüm
                 </>
               ) : (
                 'Teşhis Notu'
@@ -249,30 +307,30 @@ export function WorkOrderCard({
 
             {isConflicted && (
               <span className="inline-flex items-center gap-1 text-xs text-ai">
-                <Sparkles className="h-3.5 w-3.5" /> AI birleştiriyor…
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> AI birleştiriyor…
               </span>
             )}
             {!isConflicted && isPending && (
               <span className="inline-flex items-center gap-1 text-xs text-offline">
-                <CircleDot className="h-3 w-3" /> Senkronize edilmedi
+                <CircleDot className="h-3 w-3" aria-hidden="true" /> Senkronize edilmedi
               </span>
             )}
             {isMerged && primaryNote?.mergedBy === 'ai' && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-ai/15 px-2 py-0.5 text-[11px] font-medium text-ai">
-                <Sparkles className="h-3 w-3" /> ✦ AI ile birleştirildi
+              <span className="inline-flex items-center gap-1 rounded-full border border-ai/30 bg-ai/15 px-2 py-0.5 text-[11px] font-medium text-ai">
+                <Sparkles className="h-3 w-3" aria-hidden="true" /> AI ile birleştirildi
               </span>
             )}
             {isMerged && primaryNote?.mergedBy === 'rule' && (
-              <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-text-muted">
+              <span className="rounded-full border border-border bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-text-muted">
                 Kural tabanlı birleştirme
               </span>
             )}
           </div>
 
           {editing ? (
-            <div className="mt-2 space-y-2">
+            <div className="surface-enter mt-2.5 space-y-2">
               {isConflicted && (
-                <div className="space-y-1 rounded border border-border bg-surface-2/60 p-2 text-xs text-text-muted">
+                <div className="space-y-1 rounded-lg border border-border/70 bg-bg/50 p-2 text-xs text-text-muted">
                   {versions.map((v, idx) => (
                     <div key={`${v.dot[0]}-${v.dot[1]}-${idx}`}>
                       <strong className="text-text">{authorLabel(v.dot[0])}:</strong> {v.text}
@@ -282,45 +340,46 @@ export function WorkOrderCard({
               )}
               <textarea
                 rows={3}
+                aria-label="Teşhis notu düzenle"
                 value={draftNote}
                 onChange={(e) => setDraftNote(e.target.value)}
-                className="w-full rounded-lg border border-border bg-surface-2 p-2 text-sm text-text focus:border-primary focus:outline-none"
+                className="focus-ring w-full rounded-lg border border-border bg-surface-2 p-2.5 text-sm leading-relaxed text-text focus:border-primary"
               />
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setEditing(false)}
-                  className="rounded border border-border px-2.5 py-1 text-xs text-text-muted"
+                  className="btn-press focus-ring rounded-lg border border-border px-2.5 py-1 text-xs text-text-muted hover:text-text"
                 >
                   Vazgeç
                 </button>
                 <button
                   type="button"
                   onClick={() => void saveNote()}
-                  className="rounded bg-primary px-3 py-1 text-xs font-semibold text-bg"
+                  className="btn-press focus-ring rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-bg hover:brightness-110"
                 >
                   Kaydet
                 </button>
               </div>
             </div>
           ) : isConflicted ? (
-            <div className="mt-2 space-y-2">
+            <div className="mt-2.5 space-y-2">
               {versions.map((v) => (
                 <div
                   key={`${v.dot[0]}-${v.dot[1]}`}
-                  className="rounded-lg border border-border bg-surface p-2.5 text-sm text-text"
+                  className="rounded-lg border border-border/70 bg-bg/50 p-2.5 text-sm text-text"
                 >
-                  <div className="mb-1 text-xs text-text-muted">
+                  <div className="font-mono-num mb-1 text-xs text-text-muted">
                     {authorLabel(v.dot[0])} · {formatClockTime(v.hlc.wallTime)}
                   </div>
-                  <p className="whitespace-pre-wrap">{v.text}</p>
+                  <p className="whitespace-pre-wrap leading-relaxed">{v.text}</p>
                 </div>
               ))}
               <div className="flex justify-end">
                 <button
                   type="button"
                   onClick={openEditor}
-                  className="text-xs text-primary hover:underline"
+                  className="focus-ring rounded px-1 py-0.5 text-xs text-primary hover:underline"
                 >
                   Elle düzenle
                 </button>
@@ -328,30 +387,35 @@ export function WorkOrderCard({
             </div>
           ) : (
             <div className="mt-2">
-              <p className="whitespace-pre-wrap text-sm text-text">
+              <p className="whitespace-pre-wrap text-sm leading-relaxed text-text">
                 {primaryNote?.text || 'Henüz not eklenmedi.'}
               </p>
 
               {isMerged && mergedFrom && (
-                <div className="mt-2">
+                <div className="mt-2.5">
                   <button
                     type="button"
                     onClick={() => setShowOriginals((o) => !o)}
-                    className="text-xs text-primary hover:underline"
+                    className="btn-press focus-ring inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs font-medium text-primary hover:underline"
                   >
-                    {showOriginals ? '▾' : '▸'} Orijinalleri göster ({mergedFrom.length})
+                    {showOriginals ? (
+                      <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>Orijinalleri göster ({mergedFrom.length})</span>
                   </button>
                   {showOriginals && (
-                    <div className="mt-2 space-y-1.5">
+                    <div className="surface-enter mt-2 space-y-1.5">
                       {mergedFrom.map((orig) => (
                         <div
                           key={`${orig.dot[0]}-${orig.dot[1]}`}
-                          className="rounded-lg border border-border bg-surface-2/60 p-2 text-xs text-text-muted"
+                          className="rounded-lg border border-border/70 bg-bg/50 p-2.5 text-xs text-text-muted"
                         >
-                          <div className="mb-0.5 font-medium text-text">
+                          <div className="font-mono-num mb-0.5 font-medium text-text">
                             {authorLabel(orig.dot[0])} · {formatClockTime(orig.hlc.wallTime)}
                           </div>
-                          <div>{orig.text}</div>
+                          <div className="leading-relaxed">{orig.text}</div>
                         </div>
                       ))}
                     </div>
@@ -359,8 +423,8 @@ export function WorkOrderCard({
                 </div>
               )}
 
-              <div className="mt-2 flex items-center justify-between text-xs text-text-muted">
-                <span>
+              <div className="mt-2.5 flex items-center justify-between text-xs text-text-muted">
+                <span className="font-mono-num">
                   {primaryNote
                     ? `${authorLabel(primaryNote.dot[0])} · ${formatClockTime(primaryNote.hlc.wallTime)}`
                     : ''}
@@ -368,7 +432,7 @@ export function WorkOrderCard({
                 <button
                   type="button"
                   onClick={openEditor}
-                  className="text-primary hover:underline"
+                  className="btn-press focus-ring rounded px-1 py-0.5 text-primary hover:underline"
                 >
                   Düzenle
                 </button>

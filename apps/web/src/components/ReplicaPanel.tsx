@@ -61,7 +61,7 @@ export function ReplicaPanel({
       data-testid={`panel-${snap.nodeId}`}
       className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface"
     >
-      <div className={`h-[3px] w-full shrink-0 transition-colors ${topLineClass}`} />
+      <div className={`h-[3px] w-full shrink-0 transition-colors duration-200 ${topLineClass}`} />
 
       <div aria-live="polite" className="sr-only">
         {liveAnnouncement}
@@ -69,50 +69,59 @@ export function ReplicaPanel({
 
       {/* Panel Header */}
       <div
-        className={`shrink-0 border-b border-border px-5 py-3 ${
-          !snap.online ? 'offline-stripes' : ''
+        className={`shrink-0 border-b border-border px-5 py-3.5 transition-colors duration-200 ${
+          !snap.online ? 'offline-stripes bg-offline/[0.03]' : ''
         }`}
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-[17px] font-semibold text-text">
-            <Icon className="h-4 w-4 text-primary" />
-            <span>{snap.label}</span>
-          </div>
-          <span className="font-mono-num text-xs text-text-muted">{snap.nodeId}</span>
+          <h2 className="flex min-w-0 items-center gap-2 text-[17px] font-semibold tracking-tight text-text">
+            <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+            <span className="truncate">{snap.label}</span>
+          </h2>
+          <span
+            translate="no"
+            className="font-mono-num shrink-0 rounded-md border border-border/70 bg-bg/50 px-1.5 py-0.5 text-[11px] text-text-muted"
+          >
+            {snap.nodeId}
+          </span>
         </div>
 
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs">
             {snap.connectionState === 'synced' && (
               <span className="inline-flex items-center gap-1.5 text-synced">
-                <Wifi className="h-3.5 w-3.5" />
-                {snap.lastSyncToast
-                  ? `✓ Senkronize · ${(snap.lastSyncToast.deltaBytes / 1024).toFixed(1)} KB · ${snap.lastSyncToast.durationMs} ms`
-                  : 'Çevrimiçi'}
+                <Wifi className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="font-mono-num">
+                  {snap.lastSyncToast
+                    ? `✓ Senkronize · ${(snap.lastSyncToast.deltaBytes / 1024).toFixed(1)} KB · ${snap.lastSyncToast.durationMs} ms`
+                    : 'Çevrimiçi'}
+                </span>
               </span>
             )}
 
             {(snap.connectionState === 'syncing' || snap.connectionState === 'connecting') && (
               <span className="inline-flex items-center gap-1.5 text-primary">
-                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                Senkronize ediliyor… {snap.syncProgress ?? ''}
+                <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
+                <span className="font-mono-num">
+                  Senkronize ediliyor… {snap.syncProgress ?? ''}
+                </span>
               </span>
             )}
 
             {snap.connectionState === 'offline' && (
               <span className="inline-flex items-center gap-1.5 text-offline">
-                <WifiOff className="h-3.5 w-3.5" />
-                Çevrimdışı
+                <WifiOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Çevrimdışı</span>
                 {snap.pendingIds.length > 0 && (
-                  <span>· {snap.pendingIds.length} bekleyen değişiklik</span>
+                  <span className="font-mono-num">· {snap.pendingIds.length} bekleyen değişiklik</span>
                 )}
               </span>
             )}
 
             {snap.connectionState === 'unreachable' && (
               <span className="inline-flex items-center gap-1.5 text-offline">
-                <AlertCircle className="h-3.5 w-3.5" />
-                Sunucuya ulaşılamıyor — yerel çalışılıyor
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Sunucuya ulaşılamıyor — yerel çalışılıyor</span>
               </span>
             )}
           </div>
@@ -122,7 +131,7 @@ export function ReplicaPanel({
               type="button"
               onClick={() => client.setOnline(false)}
               disabled={snap.connectionState === 'syncing'}
-              className="rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs font-medium text-text hover:border-offline/60 disabled:opacity-40"
+              className="btn-press focus-ring rounded-lg border border-border bg-surface-2 px-3 py-1.5 text-xs font-medium text-text hover:border-offline/60 disabled:opacity-40"
             >
               Çevrimdışı Ol
             </button>
@@ -130,22 +139,22 @@ export function ReplicaPanel({
             <button
               type="button"
               onClick={() => client.setOnline(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-offline px-3.5 py-1.5 text-xs font-semibold text-bg hover:brightness-110"
+              className="btn-press focus-ring inline-flex items-center gap-1.5 rounded-lg bg-offline px-3.5 py-1.5 text-xs font-semibold text-bg hover:brightness-110"
             >
-              <Check className="h-3.5 w-3.5" /> Yeniden Bağlan
+              <Check className="h-3.5 w-3.5" aria-hidden="true" /> Yeniden Bağlan
             </button>
           )}
         </div>
 
         {snap.error && (
-          <div className="mt-2 rounded-lg border border-diverged/50 bg-diverged/10 px-3 py-1.5 text-xs text-diverged">
+          <div className="surface-enter mt-2 rounded-lg border border-diverged/50 bg-diverged/10 px-3 py-1.5 text-xs text-diverged">
             {snap.error}
           </div>
         )}
       </div>
 
       {/* Scrollable Body */}
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+      <div className="overscroll-contain min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
         {!hideWorkOrders && (
           <QuickFieldInput
             workOrderId={selectedWoId}

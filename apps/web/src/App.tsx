@@ -180,7 +180,7 @@ export function App() {
         <>
           <main className="flex min-h-0 flex-1 flex-col">
             {mobileTab === 'sync' ? (
-              <div className="flex-1 overflow-y-auto">
+              <div className="overscroll-contain flex-1 overflow-y-auto">
                 <SyncInspector
                   stores={runtime.stores.map(({ store, client }) => ({ store, client }))}
                   inspector={runtime.inspector}
@@ -201,24 +201,37 @@ export function App() {
             )}
           </main>
 
-          <nav className="flex h-14 shrink-0 border-t border-border bg-surface">
+          <nav
+            aria-label="Alt gezinme"
+            className="flex min-h-14 shrink-0 border-t border-border bg-chrome pb-[env(safe-area-inset-bottom)]"
+          >
             {[
               { id: 'jobs' as const, label: 'İşler', Icon: ClipboardList },
               { id: 'stock' as const, label: 'Stok', Icon: Boxes },
               { id: 'sync' as const, label: 'Senkron', Icon: RefreshCw },
-            ].map(({ id, label, Icon }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setMobileTab(id)}
-                className={`flex flex-1 flex-col items-center justify-center gap-0.5 text-xs ${
-                  mobileTab === id ? 'text-primary' : 'text-text-muted'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                <span>{label}</span>
-              </button>
-            ))}
+            ].map(({ id, label, Icon }) => {
+              const active = mobileTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => setMobileTab(id)}
+                  className={`btn-press focus-ring relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs ${
+                    active ? 'text-primary' : 'text-text-muted hover:text-text'
+                  }`}
+                >
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-0 h-0.5 w-8 rounded-full bg-primary"
+                    />
+                  )}
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
           </nav>
         </>
       )}

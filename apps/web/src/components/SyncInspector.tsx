@@ -1,9 +1,15 @@
 import { useState, useSyncExternalStore } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp } from 'lucide-react';
 import { HEX_DIGITS, type MerkleSummary } from '@merklesync/core';
 import type { ReplicaStore } from '../replica/store.js';
 import type { InspectorClient } from '../transport/inspectorClient.js';
 import type { SyncClient } from '../transport/syncClient.js';
+
+const LOG_TIME_FORMATTER = new Intl.DateTimeFormat('tr-TR', {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+});
 
 interface SyncInspectorProps {
   stores: Array<{ store: ReplicaStore; client: SyncClient }>;
@@ -35,15 +41,25 @@ function MerkleTreeMini({
   const rootDiverged = !isServer && summary && reference && summary.root !== reference.root;
 
   return (
-    <div className="min-w-[130px] flex-1">
-      <div className="flex items-center justify-between text-[11px]">
-        <span className="font-medium text-text">{title}</span>
+    <div
+      className={`min-w-[130px] flex-1 rounded-lg border px-2.5 py-2 transition-colors ${
+        rootDiverged
+          ? 'border-diverged/40 bg-diverged/[0.05]'
+          : isServer
+            ? 'border-border/80 bg-surface/80'
+            : 'border-border/50 bg-surface/40'
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2 text-[11px]">
+        <span className="truncate font-medium text-text">{title}</span>
         <span
-          className={`font-mono-num inline-flex items-center gap-1 ${
+          translate="no"
+          className={`font-mono-num inline-flex shrink-0 items-center gap-1 ${
             rootDiverged ? 'text-diverged' : isServer ? 'text-text-muted' : 'text-synced'
           }`}
         >
-          ● {rootShort}
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
+          {rootShort}
         </span>
       </div>
 
@@ -74,7 +90,7 @@ function MerkleTreeMini({
                 isDiverged ? 'sunucuyla farklı' : isEmpty ? 'boş' : 'eşleşiyor'
               }`}
               title={`Düğüm ${digit}: ${h ? h.slice(0, 8) : 'boş'}`}
-              className={`h-3.5 w-full rounded-[3px] transition-colors ${cellClass} ${
+              className={`btn-press focus-ring h-3.5 w-full rounded-[3px] transition-colors ${cellClass} ${
                 isSelected ? 'ring-2 ring-text' : ''
               }`}
             />
@@ -120,25 +136,37 @@ export function SyncInspector({
     .sort((a, b) => a.timestamp - b.timestamp)
     .slice(-40);
 
+  const deltaRatio = latestMetrics
+    ? Math.max(
+        0.015,
+        Math.min(1, latestMetrics.deltaBytes / Math.max(1, latestMetrics.fullSyncBytes)),
+      )
+    : 0;
+
   return (
-    <section className="shrink-0 border-t border-border bg-surface">
+    <section className="shrink-0 border-t border-border bg-chrome">
       {/* Header / Collapsed summary */}
       <div className="flex h-10 items-center justify-between px-4 text-xs">
-        <div className="flex items-center gap-4">
-          <span className="font-semibold uppercase tracking-wide text-text-muted">
+        <div className="flex min-w-0 items-center gap-4">
+          <span className="shrink-0 font-semibold uppercase tracking-wide text-text-muted">
             Sync Inspector
           </span>
           {collapsed && (
             <div className="font-mono-num hidden items-center gap-3 text-text-muted sm:flex">
               {snaps.map((s) => (
                 <span key={s.nodeId}>
-                  {s.label}: <span className="text-text">{s.rootHash.slice(0, 4)}</span>
+                  {s.label}:{' '}
+                  <span translate="no" className="text-text">
+                    {s.rootHash.slice(0, 4)}
+                  </span>
                 </span>
               ))}
               {inspectorSnap.summary && (
                 <span>
                   Sunucu:{' '}
-                  <span className="text-text">{inspectorSnap.summary.root.slice(0, 4)}</span>
+                  <span translate="no" className="text-text">
+                    {inspectorSnap.summary.root.slice(0, 4)}
+                  </span>
                 </span>
               )}
               {latestMetrics && (
@@ -153,30 +181,30 @@ export function SyncInspector({
         <button
           type="button"
           onClick={onToggleCollapse}
-          className="inline-flex items-center gap-1 rounded px-2 py-1 text-text-muted hover:text-text"
+          className="btn-press focus-ring inline-flex items-center gap-1 rounded-md px-2 py-1 text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
         >
           {collapsed ? (
             <>
-              Genişlet <ChevronUp className="h-3.5 w-3.5" />
+              Genişlet <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
             </>
           ) : (
             <>
-              Daralt <ChevronDown className="h-3.5 w-3.5" />
+              Daralt <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             </>
           )}
         </button>
       </div>
 
       {!collapsed && (
-        <div className="grid max-h-[270px] grid-cols-1 gap-4 overflow-y-auto border-t border-border p-4 lg:grid-cols-12">
+        <div className="overscroll-contain grid max-h-[300px] grid-cols-1 gap-4 overflow-y-auto border-t border-border p-4 lg:grid-cols-12">
           {/* Merkle Trees (5 cols) */}
-          <div className="rounded-xl border border-border bg-bg/50 p-3 lg:col-span-5">
-            <div className="mb-2 flex items-center justify-between text-[11px] font-medium uppercase tracking-wide text-text-muted">
+          <div className="rounded-xl border border-border bg-bg/55 p-3 lg:col-span-5">
+            <div className="mb-2 flex items-center justify-between gap-2 text-[11px] font-medium uppercase tracking-wide text-text-muted">
               <span>Merkle Ağaçları</span>
-              <span>{inspectorSnap.recordCount} kayıt</span>
+              <span className="font-mono-num">{inspectorSnap.recordCount} kayıt</span>
             </div>
 
-            <div className="flex flex-wrap gap-4">
+            <div className="flex flex-wrap items-stretch gap-2.5">
               {snaps[0] && (
                 <MerkleTreeMini
                   title={snaps[0].label}
@@ -219,11 +247,33 @@ export function SyncInspector({
               )}
             </div>
 
+            <div className="mt-2.5 flex flex-wrap items-center gap-3 text-[10px] text-text-muted">
+              <span className="inline-flex items-center gap-1">
+                <span aria-hidden="true" className="h-2 w-2 rounded-[2px] bg-synced/55" />
+                Eşleşiyor
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span aria-hidden="true" className="h-2 w-2 rounded-[2px] bg-diverged" />
+                Farklı
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span aria-hidden="true" className="h-2 w-2 rounded-[2px] bg-primary" />
+                Aktif
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span aria-hidden="true" className="h-2 w-2 rounded-[2px] border border-dashed border-border" />
+                Boş
+              </span>
+            </div>
+
             {selectedDigit && primarySnap && (
-              <div className="mt-3 border-t border-border pt-2">
+              <div className="surface-enter mt-3 border-t border-border pt-2">
                 <div className="mb-1 text-[11px] text-text-muted">
-                  Düğüm <span className="font-mono-num text-text">{selectedDigit}</span> bucket
-                  detayı:
+                  Düğüm{' '}
+                  <span translate="no" className="font-mono-num text-text">
+                    {selectedDigit}
+                  </span>{' '}
+                  bucket detayı:
                 </div>
                 <div className="grid grid-cols-8 gap-1">
                   {HEX_DIGITS.map((sub, j) => {
@@ -235,8 +285,9 @@ export function SyncInspector({
                       <button
                         key={bucket}
                         type="button"
+                        translate="no"
                         onClick={() => setSelectedBucket(bucket)}
-                        className={`font-mono-num rounded px-1 py-0.5 text-[10px] ${
+                        className={`btn-press focus-ring font-mono-num rounded px-1 py-0.5 text-[10px] ${
                           diff
                             ? 'bg-diverged/30 text-diverged'
                             : localH
@@ -250,14 +301,18 @@ export function SyncInspector({
                   })}
                 </div>
                 {selectedBucket && primaryStore && (
-                  <div className="font-mono-num mt-2 max-h-20 space-y-0.5 overflow-y-auto text-[11px] text-text-muted">
+                  <div className="overscroll-contain font-mono-num mt-2 max-h-20 space-y-0.5 overflow-y-auto text-[11px] text-text-muted">
                     {primaryStore
                       .getReplica()
                       .tree.leaves(selectedBucket)
                       .map((leaf) => (
-                        <div key={leaf.id} className="flex justify-between">
-                          <span className="text-text">{leaf.id}</span>
-                          <span>{leaf.hash.slice(0, 8)}…</span>
+                        <div key={leaf.id} className="flex justify-between gap-2">
+                          <span translate="no" className="truncate text-text">
+                            {leaf.id}
+                          </span>
+                          <span translate="no" className="shrink-0">
+                            {leaf.hash.slice(0, 8)}…
+                          </span>
                         </div>
                       ))}
                   </div>
@@ -267,7 +322,7 @@ export function SyncInspector({
           </div>
 
           {/* Bandwidth Savings (3 cols) */}
-          <div className="rounded-xl border border-border bg-bg/50 p-3 lg:col-span-3">
+          <div className="rounded-xl border border-border bg-bg/55 p-3 lg:col-span-3">
             <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wide text-text-muted">
               <span>Bant Genişliği</span>
               {latestMetrics && <span>{latestMetrics.nodeLabel}</span>}
@@ -293,7 +348,7 @@ export function SyncInspector({
                         {(latestMetrics.fullSyncBytes / 1024).toFixed(1)} KB
                       </span>
                     </div>
-                    <div className="mt-0.5 h-2 w-full rounded bg-surface-2">
+                    <div className="mt-0.5 h-2 w-full overflow-hidden rounded bg-surface-2">
                       <div className="h-2 w-full rounded bg-slate-500" />
                     </div>
                   </div>
@@ -305,15 +360,12 @@ export function SyncInspector({
                         {(latestMetrics.deltaBytes / 1024).toFixed(1)} KB
                       </span>
                     </div>
-                    <div className="mt-0.5 h-2 w-full rounded bg-surface-2">
+                    <div className="mt-0.5 h-2 w-full overflow-hidden rounded bg-surface-2">
                       <div
-                        className="h-2 min-w-[3px] rounded bg-synced"
+                        className="h-2 w-full origin-left rounded bg-synced transition-transform duration-300"
                         style={{
-                          width: `${Math.min(
-                            100,
-                            (latestMetrics.deltaBytes / Math.max(1, latestMetrics.fullSyncBytes)) *
-                              100,
-                          )}%`,
+                          transform: `scaleX(${deltaRatio})`,
+                          transitionTimingFunction: 'var(--ease-out)',
                         }}
                       />
                     </div>
@@ -327,7 +379,7 @@ export function SyncInspector({
                 </div>
               </div>
             ) : (
-              <div className="mt-4 text-xs text-text-muted">
+              <div className="mt-4 text-xs leading-relaxed text-text-muted">
                 Offline değişiklik yapıp yeniden bağlandığınızda tasarruf burada ölçülür.
               </div>
             )}
@@ -335,15 +387,20 @@ export function SyncInspector({
             <button
               type="button"
               onClick={onToggleLogs}
-              className="mt-2 text-xs text-primary hover:underline"
+              className="btn-press focus-ring mt-2.5 inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs font-medium text-primary hover:underline"
             >
-              Sync günlüğü {showLogs ? '▾' : '▸'}
+              <span>Sync günlüğü</span>
+              {showLogs ? (
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
             </button>
           </div>
 
           {/* Chaos Controls (4 cols) */}
-          <div className="rounded-xl border border-border bg-bg/50 p-3 lg:col-span-4">
-            <div className="mb-2 flex items-center justify-between">
+          <div className="rounded-xl border border-border bg-bg/55 p-3 lg:col-span-4">
+            <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-[11px] font-medium uppercase tracking-wide text-text-muted">
                 Ağ Koşulları
               </span>
@@ -352,28 +409,41 @@ export function SyncInspector({
                   { name: 'İdeal', latencyMs: 0, dropRate: 0 },
                   { name: 'Kırsal 2G', latencyMs: 1500, dropRate: 0.3 },
                   { name: 'Kesintili', latencyMs: 300, dropRate: 0.1 },
-                ].map((preset) => (
-                  <button
-                    key={preset.name}
-                    type="button"
-                    onClick={() => {
-                      for (const { client } of stores) {
-                        client.setChaos({ latencyMs: preset.latencyMs, dropRate: preset.dropRate });
-                      }
-                    }}
-                    className="rounded border border-border bg-surface-2 px-1.5 py-0.5 text-[10px] text-text-muted hover:border-primary/60 hover:text-text"
-                  >
-                    {preset.name}
-                  </button>
-                ))}
+                ].map((preset) => {
+                  const isActivePreset =
+                    snaps.length > 0 &&
+                    snaps.every(
+                      (s) =>
+                        s.chaos.latencyMs === preset.latencyMs &&
+                        Math.round(s.chaos.dropRate * 100) === Math.round(preset.dropRate * 100),
+                    );
+                  return (
+                    <button
+                      key={preset.name}
+                      type="button"
+                      onClick={() => {
+                        for (const { client } of stores) {
+                          client.setChaos({ latencyMs: preset.latencyMs, dropRate: preset.dropRate });
+                        }
+                      }}
+                      className={`btn-press focus-ring rounded border px-1.5 py-0.5 text-[10px] transition-colors ${
+                        isActivePreset
+                          ? 'border-primary/60 bg-primary/15 text-primary'
+                          : 'border-border bg-surface-2 text-text-muted hover:border-primary/50 hover:text-text'
+                      }`}
+                    >
+                      {preset.name}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             <div className="space-y-2.5">
-              {stores.map(({ store, client }, idx) => {
+              {stores.map(({ store: _store, client }, idx) => {
                 const s = snaps[idx]!;
                 return (
-                  <div key={s.nodeId} className="space-y-1 rounded-lg border border-border/60 p-2">
+                  <div key={s.nodeId} className="space-y-1 rounded-lg border border-border/60 bg-surface/35 p-2">
                     <div className="text-xs font-medium text-text">{s.label}</div>
                     <div className="flex items-center gap-2 text-[11px] text-text-muted">
                       <span className="w-14">Gecikme</span>
@@ -390,7 +460,7 @@ export function SyncInspector({
                             latencyMs: Number(e.target.value),
                           })
                         }
-                        className="flex-1 accent-primary"
+                        className="focus-ring flex-1 accent-primary"
                       />
                       <span className="font-mono-num w-14 text-right text-text">
                         {s.chaos.latencyMs} ms
@@ -411,7 +481,7 @@ export function SyncInspector({
                             dropRate: Number(e.target.value) / 100,
                           })
                         }
-                        className="flex-1 accent-primary"
+                        className="focus-ring flex-1 accent-primary"
                       />
                       <span className="font-mono-num w-14 text-right text-text">
                         %{Math.round(s.chaos.dropRate * 100)}
@@ -424,7 +494,7 @@ export function SyncInspector({
           </div>
 
           {showLogs && (
-            <div className="font-mono-num col-span-full max-h-32 space-y-0.5 overflow-y-auto rounded-xl border border-border bg-bg p-3 text-[11px]">
+            <div className="surface-enter overscroll-contain font-mono-num col-span-full max-h-32 space-y-0.5 overflow-y-auto rounded-xl border border-border bg-bg p-3 text-[11px]">
               {allLogs.length === 0 ? (
                 <div className="text-text-muted">Henüz sync mesajı kaydedilmedi.</div>
               ) : (
@@ -442,6 +512,9 @@ export function SyncInspector({
                     }`}
                   >
                     <span className="truncate">
+                      <span className="text-text-muted/70">
+                        {LOG_TIME_FORMATTER.format(l.timestamp)}
+                      </span>{' '}
                       [{l.node}] {l.dir} {l.msg} · {l.detail}
                     </span>
                     {l.bytes !== undefined && <span className="shrink-0">{l.bytes} B</span>}

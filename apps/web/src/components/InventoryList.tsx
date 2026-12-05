@@ -87,13 +87,19 @@ export function InventoryList({
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium uppercase tracking-wide text-text-muted">Stok</span>
         <div className="relative w-44">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
+          <Search
+            className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-text-muted"
+            aria-hidden="true"
+          />
           <input
             type="text"
+            name="inventorySearch"
+            autoComplete="off"
+            aria-label="Parça ara"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="parça ara"
-            className="w-full rounded-lg border border-border bg-surface-2 py-1 pr-2.5 pl-8 text-xs text-text placeholder:text-text-muted focus:border-primary focus:outline-none"
+            className="focus-ring w-full rounded-lg border border-border bg-surface-2 py-1 pr-2.5 pl-8 text-xs text-text placeholder:text-text-muted transition-colors focus:border-primary"
           />
         </div>
       </div>
@@ -111,30 +117,37 @@ export function InventoryList({
             <div
               key={item.id}
               data-testid={`inv-row-${sku}`}
-              className="rounded-xl border border-border bg-surface-2/40 px-3 py-2.5"
+              className={`rounded-xl border px-3 py-2.5 transition-colors duration-150 ${
+                isNegative
+                  ? 'border-diverged/45 bg-diverged/[0.05]'
+                  : isPending
+                    ? 'border-offline/40 bg-offline/[0.04]'
+                    : 'border-border bg-surface-2/40 hover:border-border/80'
+              }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <button
                   type="button"
+                  aria-expanded={isExpanded}
                   onClick={() => setExpandedId(isExpanded ? null : item.id)}
-                  className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+                  className="focus-ring flex min-w-0 flex-1 items-center gap-1.5 rounded-md text-left"
                 >
                   {isExpanded ? (
-                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-text-muted" />
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden="true" />
                   ) : (
-                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-text-muted" />
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden="true" />
                   )}
                   <div className="min-w-0">
                     <div className="truncate text-sm font-medium text-text">{item.name.value}</div>
                     <div className="flex flex-wrap items-center gap-2 text-[11px]">
                       {isPending && (
                         <span className="inline-flex items-center gap-1 text-offline">
-                          <CircleDot className="h-3 w-3" /> bekliyor
+                          <CircleDot className="h-3 w-3" aria-hidden="true" /> bekliyor
                         </span>
                       )}
                       {isNegative && (
                         <span className="inline-flex items-center gap-1 text-diverged">
-                          <AlertTriangle className="h-3 w-3" /> Stok eksiye düştü
+                          <AlertTriangle className="h-3 w-3" aria-hidden="true" /> Stok eksiye düştü
                         </span>
                       )}
                     </div>
@@ -143,7 +156,7 @@ export function InventoryList({
 
                 <div className="flex shrink-0 items-center gap-2">
                   {recentDelta !== undefined && (
-                    <span className="font-mono-num rounded-full bg-synced/20 px-2 py-0.5 text-xs font-semibold text-synced">
+                    <span className="font-mono-num surface-enter rounded-full bg-synced/20 px-2 py-0.5 text-xs font-semibold text-synced">
                       ({recentDelta > 0 ? `+${recentDelta}` : recentDelta})
                     </span>
                   )}
@@ -152,14 +165,15 @@ export function InventoryList({
                     type="button"
                     aria-label={`${item.name.value} azalt`}
                     onClick={() => void onAdjust(sku, -1)}
-                    className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-surface text-text hover:border-primary/60"
+                    className="btn-press focus-ring flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-surface text-text hover:border-primary/60"
                   >
-                    <Minus className="h-4 w-4" />
+                    <Minus className="h-4 w-4" aria-hidden="true" />
                   </button>
 
                   {customEditId === item.id ? (
                     <input
                       type="number"
+                      aria-label={`${item.name.value} özel miktar`}
                       autoFocus
                       value={customValue}
                       onChange={(e) => setCustomValue(e.target.value)}
@@ -169,7 +183,7 @@ export function InventoryList({
                         if (e.key === 'Escape') setCustomEditId(null);
                       }}
                       placeholder="±N"
-                      className="font-mono-num w-20 rounded-lg border border-primary bg-surface px-2 py-1 text-center text-sm text-text focus:outline-none"
+                      className="focus-ring font-mono-num w-20 rounded-lg border border-primary bg-surface px-2 py-1 text-center text-sm text-text"
                     />
                   ) : (
                     <button
@@ -179,7 +193,7 @@ export function InventoryList({
                         setCustomValue('');
                       }}
                       title="Özel ±N girmek için tıklayın"
-                      className="min-w-[82px] text-center"
+                      className="btn-press focus-ring min-w-[82px] rounded-lg px-1 py-1 text-center hover:bg-surface/60"
                     >
                       <span
                         data-testid={`inv-qty-${sku}`}
@@ -197,15 +211,15 @@ export function InventoryList({
                     type="button"
                     aria-label={`${item.name.value} artır`}
                     onClick={() => void onAdjust(sku, 1)}
-                    className="flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-surface text-text hover:border-primary/60"
+                    className="btn-press focus-ring flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-surface text-text hover:border-primary/60"
                   >
-                    <Plus className="h-4 w-4" />
+                    <Plus className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>
 
               {isExpanded && (
-                <div className="mt-2 border-t border-border/60 pt-2 text-xs text-text-muted">
+                <div className="surface-enter mt-2 border-t border-border/60 pt-2 text-xs text-text-muted">
                   {formatContributions(item)}
                 </div>
               )}
